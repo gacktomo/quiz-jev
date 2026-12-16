@@ -3,18 +3,21 @@
  *   npm start                  Jev ボットが自動で回答
  *   npm start -- --human       自分で遊ぶ(Enter で早押し、1-4 で選択)
  *   オプション: --speed <ms/文字>(既定 75)  --model <jev-1.13.0 / gemini-decision-2 など>(既定 jev-latest)
+ *             --buzz <閾値>(既定 Jev 0.85 / Gemini 0.7) 「答えが定まった」確率がこれ以上で押す
+ *             --quiz <file.json> 問題を [{"text","answer"(読み)}] の JSON から読む(既定は game.ts の8問)
  *             --answer jev|vec|haiku(既定 jev) 押した後の答え方。早押しの判断はどれも --model のモデル。
  *               jev   Jev が1文字ずつ4択を選ぶ
  *               vec   ベクトル検索の候補から Jev が答えの記事を選び、その読みで答える(vec/server.py が必要、Gemini では使わない)
  *               haiku Claude Haiku が答えと読みを出し、その読みで答える
  */
 
+import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
 import { createTypeSafeClient, isGeminiModel } from "./typesafe.ts";
-import { makeChoices, pickByReading, QUIZZES, streamQuestion } from "./game.ts";
-import { createJevJudge, GEMINI_BUZZ_THRESHOLD } from "./jev.ts";
+import { makeChoices, pickByReading, type Quiz, QUIZZES, streamQuestion } from "./game.ts";
+import { BUZZ_THRESHOLD, createJevJudge, GEMINI_BUZZ_THRESHOLD } from "./jev.ts";
 import { type Answer, type Answerer, createHaikuAnswerer, createVecAnswerer } from "./answer.ts";
 
 type Player = {
@@ -25,7 +28,7 @@ type Player = {
 };
 
 const { values } = parseArgs({
-  options: { human: { type: "boolean" }, speed: { type: "string", default: "75" }, model: { type: "string" }, answer: { type: "string", default: "jev" } },
+  options: { human: { type: "boolean" }, speed: { type: "string", default: "75" }, model: { type: "string" }, buzz: { type: "string" }, quiz: { type: "string" }, answer: { type: "string", default: "jev" } },
 });
 
 // 入力を取りこぼさないよう、待ち手がいない間の行は溜めておく。
@@ -105,7 +108,9 @@ const client = values.human
       apiKey: (isGeminiModel(values.model) ? process.env.GEMINI_API_KEY : process.env.TYPESAFE_API_KEY) ?? "",
       model: values.model,
     });
-const judge = client && (isGeminiModel(values.model) ? createJevJudge(client, GEMINI_BUZZ_THRESHOLD) : createJevJudge(client));
+const buzz = values.buzz ? Number(values.buzz) : isGeminiModel(values.model) ? GEMINI_BUZZ_THRESHOLD : BUZZ_THRESHOLD;
+const judge = client && createJevJudge(client, buzz);
+const quizzes: Quiz[] = values.quiz ? JSON.parse(readFileSync(values.quiz, "utf8")) : QUIZZES;
 const ANSWERERS: Record<string, (() => Answerer) | undefined> = {
   jev: undefined,
   vec: () => createVecAnswerer(client!),
@@ -121,7 +126,7 @@ if (values.answer === "vec" && isGeminiModel(values.model)) {
 const answerer = client && ANSWERERS[values.answer]?.();
 let score = 0;
 
-for (const [qi, quiz] of QUIZZES.entries()) {
+for (const [qi, quiz] of quizzes.entries()) {
   const player = judge ? botPlayer(judge, answerer) : humanPlayer();
 
   out(`\n第${qi + 1}問  `);
@@ -154,5 +159,5 @@ for (const [qi, quiz] of QUIZZES.entries()) {
   out(`${correct ? "✅ 正解" : "❌ 誤答"}  答え: ${quiz.answer}\n`);
 }
 
-out(`\n結果: ${score}/${QUIZZES.length} 問正解${judge ? ` (${values.model ?? "jev-latest"}, 回答: ${values.answer})` : ""}\n`);
+out(`\n結果: ${score}/${quizzes.length} 問正解${judge ? ` (${values.model ?? "jev-latest"}, 閾値 ${buzz}, 回答: ${values.answer})` : ""}\n`);
 rl.close();

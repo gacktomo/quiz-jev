@@ -2,9 +2,14 @@
   "name": "quiz-jev",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=23.6" },
+  "engines": {
+    "node": ">=23.6"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.dev.vars cli.ts",
     "test": "node --test game.test.ts"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

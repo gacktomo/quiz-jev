@@ -46,3 +46,17 @@ mise install                                     # Python 3.13 と vec/.venv(mis
 mise exec -- pip install -r vec/requirements.txt
 mise exec -- python vec/server.py                # 127.0.0.1:8765、起動に数分
 ```
+
+## 比較動画を作る
+
+2つの CLI を同時に走らせて出力を記録し、各問題の出題を揃えた縦長動画(1080x1920)にする。Google Chrome と ffmpeg が必要。
+
+```bash
+npm install
+node video/record.ts rec.json "Jev 1.14|" "Gemini Decision 2|--model gemini-decision-2"
+node video/render.ts rec.json media/jev-vs-gemini.mp4
+```
+
+- CLI の引数は `|` の後ろに書く。`--buzz <閾値>` で押す閾値を、`--quiz <file.json>` で問題を変えられる。
+- JAQKET の問題は `python3 video/jaqket-quiz.py <dev1_questions.json> 10 > quiz.json` で作る(読みを取るため vec/server.py を起動しておく)。
+- `render.ts` は途中で同名の `.html` も書き出す。ブラウザで開くとそのまま再生される。
