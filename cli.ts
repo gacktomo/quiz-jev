@@ -3,7 +3,7 @@
  *   npm start                  Jev ボットが自動で回答
  *   npm start -- --human       自分で遊ぶ(Enter で早押し、1-4 で選択)
  *   オプション: --speed <ms/文字>(既定 75)  --model <jev-1.13.0 / gemini-decision-2 など>(既定 jev-latest)
- *             --answer jev|vec|haiku(既定 jev) 押した後の答え方。早押しの判断はどれも Jev。
+ *             --answer jev|vec|haiku(既定 jev) 押した後の答え方。早押しの判断はどれも --model のモデル。
  *               jev   Jev が1文字ずつ4択を選ぶ
  *               vec   ベクトル検索の候補から Jev が答えの記事を選び、その読みで答える(vec/server.py が必要、Gemini では使わない)
  *               haiku Claude Haiku が答えと読みを出し、その読みで答える
@@ -69,10 +69,10 @@ function botPlayer(judge: ReturnType<typeof createJevJudge>, answerer?: Answerer
           if (p.buzzed) return;
           if (r.buzz || done) {
             p.buzzed = true;
-            out(`\n  [Jev] p(答えが定まった)=${r.p.toFixed(2)}${r.buzz ? "" : " 読み切ったので押す"}`);
+            out(`\n  [${NAME}] p(答えが定まった)=${r.p.toFixed(2)}${r.buzz ? "" : " 読み切ったので押す"}`);
           }
         })
-        .catch((e) => out(`\n  [Jev エラー] ${e.message}\n`))
+        .catch((e) => out(`\n  [${NAME} エラー] ${e.message}\n`))
         .finally(() => (busy = false));
     },
     async pick(shown, answered, options) {
@@ -86,10 +86,10 @@ function botPlayer(judge: ReturnType<typeof createJevJudge>, answerer?: Answerer
         }
         const i = pickByReading((await answer).readings, answered, options);
         if (i >= 0) return i;
-        out("[読みが合わないので Jev] ");
+        out(`[読みが合わないので ${NAME}] `);
       }
       const r = await judge.pick(shown, answered, options);
-      out(`[Jev 確信度 ${r.confidence.toFixed(2)}] `);
+      out(`[${NAME} 確信度 ${r.confidence.toFixed(2)}] `);
       return r.index;
     },
   };
@@ -97,6 +97,8 @@ function botPlayer(judge: ReturnType<typeof createJevJudge>, answerer?: Answerer
 }
 
 const speed = Number(values.speed);
+/** ログに出す判定役の名前。 */
+const NAME = isGeminiModel(values.model) ? "Gemini" : "Jev";
 const client = values.human
   ? undefined
   : createTypeSafeClient({
