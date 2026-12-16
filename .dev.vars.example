@@ -1,1 +1,4 @@
 TYPESAFE_API_KEY=apikey_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# --model gemini-decision-* を使うとき
+GEMINI_API_KEY=

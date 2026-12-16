@@ -9,6 +9,9 @@
 
 export const DEFAULT_ENDPOINT = 'https://api.typesafe.ai/v1/systemone';
 export const DEFAULT_MODEL = 'jev-latest';
+/** Google の Gemini Decisions API(https://aistudio.google.com/docs/decisions-api)。質問の形は System One と同じ。 */
+export const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/decisions';
+export const isGeminiModel = (model?: string) => !!model?.startsWith('gemini-decision');
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 
@@ -88,19 +91,22 @@ export type TypeSafeClient = {
 };
 
 export function createTypeSafeClient(config: TypeSafeConfig): TypeSafeClient {
-  const endpoint = config.endpoint || DEFAULT_ENDPOINT;
   const model = config.model || DEFAULT_MODEL;
+  const gemini = isGeminiModel(model);
+  const endpoint = config.endpoint || (gemini ? GEMINI_ENDPOINT : DEFAULT_ENDPOINT);
 
   if (!config.apiKey) {
     throw new TypeSafeError(
-      'TYPESAFE_API_KEY が設定されていません。.dev.vars に設定してください。',
+      `${gemini ? 'GEMINI_API_KEY' : 'TYPESAFE_API_KEY'} が設定されていません。.dev.vars に設定してください。`,
       500,
     );
   }
 
   return {
     async systemOne(state, questions) {
-      const body = JSON.stringify({ state, model, questions });
+      const body = JSON.stringify(
+        gemini ? { model, input: JSON.stringify(state), questions } : { state, model, questions },
+      );
       let lastError: TypeSafeError | undefined;
 
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -109,7 +115,7 @@ export function createTypeSafeClient(config: TypeSafeConfig): TypeSafeClient {
           res = await fetch(endpoint, {
             method: 'POST',
             headers: {
-              Authorization: `Bearer ${config.apiKey}`,
+              ...(gemini ? { 'x-goog-api-key': config.apiKey } : { Authorization: `Bearer ${config.apiKey}` }),
               'Content-Type': 'application/json',
             },
             body,
@@ -129,7 +135,7 @@ export function createTypeSafeClient(config: TypeSafeConfig): TypeSafeClient {
 
         const text = await res.text().catch(() => '');
         lastError = new TypeSafeError(
-          `TypeSafe API エラー (${res.status}): ${text.slice(0, 300)}`,
+          `${gemini ? 'Gemini' : 'TypeSafe'} API エラー (${res.status}): ${text.slice(0, 300)}`,
           res.status,
           res.headers.get('x-typesafe-request-id'),
         );

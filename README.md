@@ -31,6 +31,8 @@ Node.js 23.6 以上(TypeScript を直接実行)。依存パッケージなし。
 
 `vec` / `haiku` で読みが選択肢と合わない文字は、`jev` と同じく Jev に選ばせる。
 
+`--model gemini-decision-2` など Gemini Decision を使うときは `GEMINI_API_KEY` を `.dev.vars` に入れる。Gemini は1文字ずつでも十分当たるので、`--answer vec` を指定しても `jev` で答える。
+
 ### `vec` の準備(約3.5GB)
 
 [日本語 Wikipedia(2023-04)の multilingual-e5-small 埋め込みと faiss インデックス](https://huggingface.co/datasets/hotchpotch/wikipedia-passages-jawiki-embeddings)を使う。

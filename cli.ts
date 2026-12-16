@@ -2,17 +2,17 @@
  * 早押しクイズ CLI。
  *   npm start                  Jev ボットが自動で回答
  *   npm start -- --human       自分で遊ぶ(Enter で早押し、1-4 で選択)
- *   オプション: --speed <ms/文字>(既定 75)  --model <jev-1.13.0 など>(既定 jev-latest)
+ *   オプション: --speed <ms/文字>(既定 75)  --model <jev-1.13.0 / gemini-decision-2 など>(既定 jev-latest)
  *             --answer jev|vec|haiku(既定 jev) 押した後の答え方。早押しの判断はどれも Jev。
  *               jev   Jev が1文字ずつ4択を選ぶ
- *               vec   ベクトル検索の候補から Jev が答えの記事を選び、その読みで答える(vec/server.py が必要)
+ *               vec   ベクトル検索の候補から Jev が答えの記事を選び、その読みで答える(vec/server.py が必要、Gemini では使わない)
  *               haiku Claude Haiku が答えと読みを出し、その読みで答える
  */
 
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 
-import { createTypeSafeClient } from "./typesafe.ts";
+import { createTypeSafeClient, isGeminiModel } from "./typesafe.ts";
 import { makeChoices, pickByReading, QUIZZES, streamQuestion } from "./game.ts";
 import { createJevJudge } from "./jev.ts";
 import { type Answer, type Answerer, createHaikuAnswerer, createVecAnswerer } from "./answer.ts";
@@ -99,7 +99,10 @@ function botPlayer(judge: ReturnType<typeof createJevJudge>, answerer?: Answerer
 const speed = Number(values.speed);
 const client = values.human
   ? undefined
-  : createTypeSafeClient({ apiKey: process.env.TYPESAFE_API_KEY ?? "", model: values.model });
+  : createTypeSafeClient({
+      apiKey: (isGeminiModel(values.model) ? process.env.GEMINI_API_KEY : process.env.TYPESAFE_API_KEY) ?? "",
+      model: values.model,
+    });
 const judge = client && createJevJudge(client);
 const ANSWERERS: Record<string, (() => Answerer) | undefined> = {
   jev: undefined,
@@ -107,6 +110,12 @@ const ANSWERERS: Record<string, (() => Answerer) | undefined> = {
   haiku: createHaikuAnswerer,
 };
 if (!(values.answer in ANSWERERS)) throw new Error(`--answer は jev / vec / haiku のどれか: ${values.answer}`);
+// Gemini Decision は1文字ずつでも 97% 当たる(JAQKET 20問)ので、重いベクトル検索は使わない。
+// 1回に約2.5万トークン送るため、無料枠(5万トークン/分)ではすぐ待たされる。
+if (values.answer === "vec" && isGeminiModel(values.model)) {
+  out("Gemini Decision では --answer vec を使わず、jev(1文字ずつ)で答えます。\n");
+  values.answer = "jev";
+}
 const answerer = client && ANSWERERS[values.answer]?.();
 let score = 0;
 
