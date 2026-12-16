@@ -8,8 +8,14 @@ import { choice, type ChoiceAnswer, type TypeSafeClient } from "./typesafe.ts";
 
 /** 「答えが定まった」確率がこれ以上ならボタンを押す。 */
 export const BUZZ_THRESHOLD = 0.85;
+/**
+ * Gemini Decision は確率を控えめに出すので閾値を下げる。
+ * JAQKET 20問で 0.85→0.7 にすると、正解率は変わらず押す位置が問題文の 93%→74% に早まった。
+ * Jev は下げると正解が減るので 0.85 のまま。
+ */
+export const GEMINI_BUZZ_THRESHOLD = 0.7;
 
-export function createJevJudge(client: TypeSafeClient) {
+export function createJevJudge(client: TypeSafeClient, threshold = BUZZ_THRESHOLD) {
   return {
     async shouldBuzz(shown: string) {
       const res = await client.systemOne(
@@ -22,7 +28,7 @@ export function createJevJudge(client: TypeSafeClient) {
         },
       );
       const p = (res.answers.ready as ChoiceAnswer).probabilities.yes ?? 0;
-      return { buzz: p >= BUZZ_THRESHOLD, p };
+      return { buzz: p >= threshold, p };
     },
 
     async pick(shown: string, answered: string, options: string[]) {

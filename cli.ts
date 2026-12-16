@@ -14,7 +14,7 @@ import { parseArgs } from "node:util";
 
 import { createTypeSafeClient, isGeminiModel } from "./typesafe.ts";
 import { makeChoices, pickByReading, QUIZZES, streamQuestion } from "./game.ts";
-import { createJevJudge } from "./jev.ts";
+import { createJevJudge, GEMINI_BUZZ_THRESHOLD } from "./jev.ts";
 import { type Answer, type Answerer, createHaikuAnswerer, createVecAnswerer } from "./answer.ts";
 
 type Player = {
@@ -105,7 +105,7 @@ const client = values.human
       apiKey: (isGeminiModel(values.model) ? process.env.GEMINI_API_KEY : process.env.TYPESAFE_API_KEY) ?? "",
       model: values.model,
     });
-const judge = client && createJevJudge(client);
+const judge = client && (isGeminiModel(values.model) ? createJevJudge(client, GEMINI_BUZZ_THRESHOLD) : createJevJudge(client));
 const ANSWERERS: Record<string, (() => Answerer) | undefined> = {
   jev: undefined,
   vec: () => createVecAnswerer(client!),
