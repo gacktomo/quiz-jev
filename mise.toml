@@ -1,0 +1,6 @@
+[tools]
+python = "3.13"
+
+# vec/server.py 用。このフォルダに入ると vec/.venv が自動で作られ、有効になる
+[env]
+_.python.venv = { path = "vec/.venv", create = true }

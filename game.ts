@@ -50,3 +50,19 @@ export function makeChoices(correct: string, rand: () => number = Math.random): 
   while (picks.size < 4) picks.add(pool[Math.floor(rand() * pool.length)]);
   return shuffle([...picks], rand);
 }
+
+const toHiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+/**
+ * 答えの読みの候補(例: ["あいざっくにゅーとん", "にゅーとん"])から、次の1文字に当たる選択肢の番号を返す。
+ * ひらがな/カタカナの違いは無視する。どの読みとも合わなければ -1。
+ */
+export function pickByReading(readings: string[], answered: string, options: string[]): number {
+  const done = toHiragana(answered);
+  for (const r of readings.map(toHiragana)) {
+    if (!r.startsWith(done) || r.length <= done.length) continue;
+    const i = options.findIndex((o) => toHiragana(o) === r[done.length]);
+    if (i >= 0) return i;
+  }
+  return -1;
+}
